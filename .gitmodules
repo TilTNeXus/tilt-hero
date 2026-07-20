@@ -1,0 +1,3 @@
+[submodule "include/tiny-json"]
+	path = include/tiny-json
+	url = https://github.com/rafagafe/tiny-json
