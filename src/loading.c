@@ -1,12 +1,5 @@
 #include "loading.h"
 
-unsigned int moduint(int x, int y) {
-    return ((x) % y + y) % y;
-}
-float moduf(float x, float y) {
-    return fmod(fmod(x, y) + y, y);
-}
-
 unsigned int shaderLoad(const char* vsPath, const char* fsPath) {
     FILE *vsFile;
     FILE *fsFile;
@@ -19,7 +12,7 @@ unsigned int shaderLoad(const char* vsPath, const char* fsPath) {
     
     vsFile = fopen(vsPath, "r");
     if (!vsFile) {
-        printf("%s does not exist\n", vsPath);
+        printf("failed to load %s\n", vsPath);
         return 0;
     } 
     fseek(vsFile, 0, SEEK_END);
@@ -51,7 +44,7 @@ unsigned int shaderLoad(const char* vsPath, const char* fsPath) {
 
     fsFile = fopen(fsPath, "r");
     if (!fsFile) {
-        printf("%s does not exist\n", fsPath);
+        printf("failed to load %s\n", fsPath);
         return 0;
     }
     fseek(fsFile, 0, SEEK_END);
@@ -96,14 +89,14 @@ unsigned int shaderLoad(const char* vsPath, const char* fsPath) {
 }
 
 
-void textureLoad(textureinfo *texture, const char* texPath, unsigned int format) {
+void textureLoad(textureinfo *texture, const char* texPath, unsigned int format, bool flipped) {
     unsigned int t;
     int width, height, channels;
     glGenTextures(1, &t);
     glBindTexture(GL_TEXTURE_2D, t);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    stbi_set_flip_vertically_on_load(true);
+    stbi_set_flip_vertically_on_load(flipped);
     unsigned char *imageData = stbi_load(texPath, &width, &height, &channels, 0);
     if (!format) {
         format = channels == 3 ? GL_RGB : GL_RGBA;
@@ -111,7 +104,7 @@ void textureLoad(textureinfo *texture, const char* texPath, unsigned int format)
     if (imageData) {
         glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, imageData);
     } else {
-        printf("failed to load texture\n");
+        printf("failed to load %s\n", texPath);
     }
     stbi_image_free(imageData);
     texture->tex = t;
@@ -119,7 +112,7 @@ void textureLoad(textureinfo *texture, const char* texPath, unsigned int format)
     texture->height = height;
 }
 
-unsigned int modelLoad(modelinfo *dest, const char* modelPath) {
+unsigned int modelLoadOBJ(modelinfo *dest, const char* modelPath) {
     unsigned int vcount, vtcount, vncount, fcount;
     vcount = vtcount = vncount = fcount = 0;
     size_t vsize, vtsize, vnsize, vertssize;
@@ -128,7 +121,7 @@ unsigned int modelLoad(modelinfo *dest, const char* modelPath) {
     
     modelFile = fopen(modelPath, "r");
     if (!modelFile) {
-        printf("%s does not exist\n", modelPath);
+        printf("failed to load %s\n", modelPath);
         return 0;
     } 
 
@@ -215,8 +208,140 @@ unsigned int modelLoad(modelinfo *dest, const char* modelPath) {
     fclose(modelFile);
     dest->verts = verts;
     dest->size = fcount;
+    dest->modelFormat = MODEL_OBJ;
     printf("loaded %s\n", modelPath);
     return 1;
+}
+
+void modelLoadGLTF(modelinfo *dest, const char *modelPath) {
+    FILE *modelFile = fopen(modelPath, "r");
+    fseek(modelFile, 0, SEEK_END);
+    size_t modelFileLength = ftell(modelFile);
+    fseek(modelFile, 0, SEEK_SET);
+    char *modelFileData = malloc(modelFileLength + 1);
+    fread(modelFileData, 1, modelFileLength, modelFile);
+
+    int jsonPropertyCount = 0;
+    for (int i = 0; i < modelFileLength; i++) {
+        if (modelFileData[i] == ':' || modelFileData[i] == ',' || modelFileData[i] == '{') {
+            jsonPropertyCount++;
+        }
+    }
+    fclose(modelFile);
+    modelFileData[modelFileLength] = '\0';
+
+    json_t jsonMemory[jsonPropertyCount];
+    json_t const* parent = json_create(modelFileData, jsonMemory, jsonPropertyCount);
+    if (parent == NULL) {
+        printf("loading %s failed\n", modelPath);
+        return;
+    }
+    struct bufferView {
+        int componentType;
+        int count;
+        int type;
+        int buffer;
+        int byteLength;
+        int byteOffset;
+    };
+    int bufferViewAmount = 64;
+    struct bufferView bufferViews[bufferViewAmount];
+
+    int locPos, locNormal, locTexCoord, locIndices;
+    for (json_t const* mesh = json_getChild(json_getProperty(parent, "meshes")); mesh; mesh = json_getSibling(mesh)) {
+        json_t const* attributes = json_getProperty(json_getChild(json_getProperty(mesh, "primitives")), "attributes");
+        locPos = json_getInteger(json_getProperty(attributes, "POSITION"));
+        locNormal = json_getInteger(json_getProperty(attributes, "NORMAL"));
+        locTexCoord = json_getInteger(json_getProperty(attributes, "TEXCOORD_0"));
+        locIndices = json_getInteger(json_getProperty(json_getChild(json_getProperty(mesh, "primitives")), "indices"));
+    }
+    //printf("meshes\n");
+
+    for (json_t const* accessor = json_getChild(json_getProperty(parent, "accessors")); accessor; accessor = json_getSibling(accessor)) {
+        int viewIndex = atoi(json_getPropertyValue(accessor, "bufferView"));
+        bufferViews[viewIndex].componentType = json_getInteger(json_getProperty(accessor, "componentType"));
+        bufferViews[viewIndex].count = json_getInteger(json_getProperty(accessor, "count"));
+        const char *viewType = json_getPropertyValue(accessor, "type");
+        if (!strcmp(viewType, "VEC3")) bufferViews[viewIndex].type = GL_FLOAT_VEC3;
+        else if (!strcmp(viewType, "VEC2")) bufferViews[viewIndex].type = GL_FLOAT_VEC2;
+        else if (!strcmp(viewType, "SCALAR")) bufferViews[viewIndex].type = GL_UNSIGNED_SHORT;
+    }
+    //printf("accessors\n");
+
+    
+    int bvIterator = 0;
+    for (json_t const* bv = json_getChild(json_getProperty(parent, "bufferViews")); bv && bvIterator < bufferViewAmount; bv = json_getSibling(bv)) {
+        bufferViews[bvIterator].buffer = json_getInteger(json_getProperty(bv, "buffer"));
+        bufferViews[bvIterator].byteLength = json_getInteger(json_getProperty(bv, "byteLength"));
+        bufferViews[bvIterator].byteOffset = json_getInteger(json_getProperty(bv, "byteOffset"));
+        bvIterator++;
+    }
+    //printf("bufferViews\n");
+    
+    dest->size = bufferViews[locIndices].count;
+
+    glGenVertexArrays(1, &dest->vao);
+    glBindVertexArray(dest->vao);
+    glGenBuffers(1, &dest->vbo);
+    glGenBuffers(1, &dest->ebo);
+    //printf("gen buffers\n");
+
+    json_t const* buffer = json_getChild(json_getProperty(parent, "buffers"));
+    //printf("got buffer child json\n");
+    const char *bufferEncoded = json_getPropertyValue(buffer, "uri") + 37;
+    //printf("got buffer value\n");
+    size_t bufferEncodedLength = strlen(bufferEncoded);
+    int bufferDecodedLength;
+    unsigned char *bufferData = base64Decode(bufferEncodedLength, (unsigned char*)bufferEncoded, &bufferDecodedLength); // 37 gets rid of mime type
+    glBindBuffer(GL_ARRAY_BUFFER, dest->vbo);
+    glBufferData(GL_ARRAY_BUFFER, bufferDecodedLength, bufferData, GL_STATIC_DRAW);
+    //printf("decoded\n");
+
+    for (int i = 0; i < bvIterator; i++) {
+        size_t byteLength = bufferViews[i].byteLength;
+        size_t byteOffset = bufferViews[i].byteOffset;
+        unsigned char *bufferViewData = malloc(byteLength + 1);
+        memcpy(bufferViewData, bufferData + byteOffset, byteLength);
+        bufferViewData[byteLength] = '\0';
+
+        if (i == locPos) {
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3*sizeof(float), (void*)byteOffset);
+            glEnableVertexAttribArray(0);
+        } else if (i == locTexCoord) {
+            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 2*sizeof(float), (void*)byteOffset);
+            glEnableVertexAttribArray(1);
+        } else if (i == locNormal) {
+            glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 3*sizeof(float), (void*)byteOffset);
+            glEnableVertexAttribArray(2);
+        } else if (i == locIndices) {
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, dest->ebo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, byteLength, bufferViewData, GL_STATIC_DRAW);
+        }
+
+        free(bufferViewData);
+    }
+    glBindVertexArray(0);
+    //printf("buffers\n");
+
+    dest->modelFormat = MODEL_GLTF;
+    free(bufferData);
+    free(modelFileData);
+}
+
+void modelLoad(modelinfo *dest, const char *modelPath) {
+    if (strstr(modelPath, ".obj")) modelLoadOBJ(dest, modelPath);
+    else if (strstr(modelPath, ".gltf")) modelLoadGLTF(dest, modelPath);
+}
+
+void modelLoadTextured(modelinfo *dest, const char *modelPath, const char *texPath) {
+    if (strstr(modelPath, ".obj")) {
+        modelLoadOBJ(dest, modelPath);
+        textureLoad(&dest->texture, texPath, 0, 1);
+    }
+    else if (strstr(modelPath, ".gltf")) {
+        modelLoadGLTF(dest, modelPath);
+        textureLoad(&dest->texture, texPath, 0, 0);
+    }
 }
 
 void createFramebuffer(framebuffer *fb, int width, int height, int offsetX) {
@@ -288,26 +413,33 @@ void loadUniformsAndDraw(modelinfo mdl, unsigned int shader) {
     glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE, model);
     glUniform3fv(glGetUniformLocation(shader, "lightPos"), 1, lightPos);
     glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, cameraPos);
+    if (mdl.texture.tex) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    }
     glBindVertexArray(mdl.vao);
     glDrawArrays(GL_TRIANGLES, 0, mdl.size);
 }
-void loadUniformsAndDrawTextured(modelinfo mdl, unsigned int shader) {
+
+void loadUniformsAndDrawIndexed(modelinfo mdl, unsigned int shader) {
     glUseProgram(shader);
     glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, view);
     glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, projection);
     glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE, model);
     glUniform3fv(glGetUniformLocation(shader, "lightPos"), 1, lightPos);
     glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, cameraPos);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    if (mdl.texture.tex) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    }
     glBindVertexArray(mdl.vao);
-    glDrawArrays(GL_TRIANGLES, 0, mdl.size);
+    glDrawElements(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0);
 }
 
 void createRectFromTexture(modelinfo *mdl, textureinfo texture) {
     float *verts = malloc(48*sizeof(float));
-    verts[0] = verts[24] = verts[32] = (float)texture.width;
-    verts[9] = verts[33] = verts[41] = (float)texture.height;
+    verts[0] = verts[24] = verts[32] = (float)0.2;
+    verts[9] = verts[33] = verts[41] = (float)0.2;
     verts[1] = verts[2] = verts[4] = verts[5] = verts[6] = verts[8] = verts[10] = verts[11] = verts[13] = verts[14] = verts[16] = verts[17] = verts[18] = verts[19] = verts[20] = verts[21] = verts[22] = verts[25] = verts[26] = verts[28] = verts[29] = verts[30] = verts[34] = verts[37] = verts[38] = verts[40] = verts[42] = verts[43] = verts[45] = verts[46] = 0.0;
     verts[3] = verts[7] = verts[12] = verts[15] = verts[23] = verts[27] = verts[31] = verts[35] = verts[36] = verts[39] = verts[44] = verts[47] = 1.0;
     mdl->verts = verts;

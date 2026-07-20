@@ -3,6 +3,7 @@ extern int ww, wh;
 
 #include <stdbool.h>
 #include <string.h>
+#include <ctype.h>
 
 #ifdef EMSCRIPTEN
 #include <GLES3/gl3.h>
@@ -23,13 +24,15 @@ extern int ww, wh;
 
 #include <SDL3/SDL.h>
 
+#include "tiny-json/tiny-json.h"
+
 #include "mat4f.h"
 #include "camera.h"
 #include "text.h"
 #include "conversions.h"
 
 extern bool isGLES;
-extern float deltaTime;
+extern double deltaTime;
 typedef struct cameraMove {
     bool forwards;
     bool left;
@@ -53,6 +56,7 @@ extern vec3f cameraFront;
 extern vec3f cameraUp;
 extern vec3f cameraPos;
 extern vec3f lightPos;
+extern Uint64 ticks;
 
 typedef struct mouseState {
     float x;
@@ -68,9 +72,25 @@ typedef struct keystate {
     bool held;
 } keystate;
 typedef struct keyboardstate {
-    keystate shift;
+    keystate green;
+    keystate red;
+    keystate yellow;
+    keystate blue;
+    keystate orange;
+    keystate down;
+    keystate up;
 } keyboardstate;
 extern keyboardstate keys;
+
+typedef struct inputItem {
+    keystate *key;
+    float songTime;
+} inputItem;
+extern inputItem inputQueue[64];
+extern float hitWindow;
+extern int streak;
+extern int score;
+extern int multiplier;
 
 #include "mouse.h"
 
@@ -86,12 +106,15 @@ typedef struct modelinfo {
     unsigned int size;
     unsigned int vao;
     unsigned int vbo;
+    unsigned int ebo;
+    unsigned int modelFormat;
 } modelinfo;
 extern modelinfo models[5];
 
 typedef struct framebuffer {
     unsigned int fbo, tex, rbo, vao, vbo, shader;
 } framebuffer;
+extern framebuffer textFB;
 
 typedef struct character {
     unsigned int textureID, outlineID;
@@ -111,4 +134,9 @@ typedef struct uiwindow {
 extern unsigned int textShader;
 extern modelinfo textModel;
 
+extern int buttonStates[5];
+extern float strikelinePos;
+
+#define MAX_NOTES_LOADED 64
 #include "loading.h"
+#include "chart.h"

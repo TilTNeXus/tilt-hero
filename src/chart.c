@@ -1,0 +1,328 @@
+#include "chart.h"
+
+chartData *activeSongChart;
+chartMetadata activeSongMeta;
+float highwayPos = 0.0;
+int currentTempo;
+float hyperspeed = 2.0;
+int noteQueue[MAX_NOTES_LOADED*2];
+float noteOffsetQueue[MAX_NOTES_LOADED*2];
+int openNoteQueue[MAX_NOTES_LOADED];
+float openNoteOffsetQueue[MAX_NOTES_LOADED*2];
+bool isPlaying = 1;
+keystate *keyNoteNumber[5] = {&keys.green, &keys.red, &keys.yellow, &keys.blue, &keys.orange};
+
+chartMetadata loadChartMetadata(const char *path) {
+    FILE *chartFile;
+    chartFile = fopen(path, "r");
+    if (!chartFile) {
+        printf("%s not found", path);
+    }
+    char currentLine[128];
+    chartMetadata meta;
+
+    strncpy(meta.name, "", 4);
+    strncpy(meta.artist, "", 4);
+    strncpy(meta.charter, "", 4);
+    strncpy(meta.album, "", 4);
+    strncpy(meta.genre, "", 4);
+    strncpy(meta.year, "", 4);
+    meta.resolution = 192;
+    meta.eventCount = 0;
+
+    while (fgets(currentLine, 128, chartFile)) {
+        int length = strlen(currentLine);
+        char *location = strstr(currentLine, "Name = ");
+        if (location != NULL) {
+            strncpy(meta.name, currentLine+10, 63);
+            meta.name[length-13] = '\0';
+            continue;
+        }
+        location = strstr(currentLine, "Artist = ");
+        if (location != NULL) {
+            strncpy(meta.artist, currentLine+12, 63);
+            meta.artist[length-15] = '\0';
+            continue;
+        }
+        location = strstr(currentLine, "Charter = ");
+        if (location != NULL) {
+            strncpy(meta.charter, currentLine+13, 63);
+            meta.charter[length-16] = '\0';
+            continue;
+        }
+        location = strstr(currentLine, "Album = ");
+        if (location != NULL) {
+            strncpy(meta.album, currentLine+11, 63);
+            meta.album[length-14] = '\0';
+            continue;
+        }
+        location = strstr(currentLine, "Genre = ");
+        if (location != NULL) {
+            strncpy(meta.genre, currentLine+11, 63);
+            meta.genre[length-14] = '\0';
+            continue;
+        }
+        location = strstr(currentLine, "Year = ");
+        if (location != NULL) {
+            strncpy(meta.year, currentLine+12, 7);
+            meta.year[length-15] = '\0';
+            continue;
+        }
+        location = strstr(currentLine, "Resolution = ");
+        if (location != NULL) {
+            meta.resolution = atoi(currentLine + 15);
+            continue;
+        }
+    }
+    fclose(chartFile);
+    return meta;
+}
+
+chartData *loadChart(chartMetadata *meta, char *path) {
+
+    *meta = loadChartMetadata(path);
+
+    int HOPOthreshold = (float)65/192 * meta->resolution;
+    FILE *chartFile;
+    chartFile = fopen(path, "r");
+    if (!chartFile) {
+        printf("%s not found", path);
+    }
+    int chartMaxLength = 64;
+    chartData *chart = malloc(chartMaxLength * sizeof(chartData));
+    int chartCurrentLength = 0;
+    char currentLine[128];
+    int section = 0;
+
+    while (fgets(currentLine, 128, chartFile)) {
+        char *token = strtok(currentLine, " ");
+        bool isEvent = 0;
+        int tokenIndex = 0;
+        int ticks, type, value1, value2;
+        ticks = type = value1 = value2 = 0;
+        while (token != NULL) {
+            // section 0 = song info
+            // section 1 = everything else
+            if (section == 1 || strstr(token, "[SyncTrack]")) section = 1;
+            for (char *ptr = token; *ptr != '\0' && !isEvent; ptr++) {
+                if (isdigit(*ptr)) isEvent = 1;
+                else {
+                    isEvent = 0;
+                    break;
+                }
+            }
+            if (section && isEvent) {
+                if (tokenIndex == 0) {
+                    ticks = atoi(token);
+                } else if (tokenIndex == 2) {
+                    if (strcmp(token, "TS") == 0) type = CHART_TYPE_TIMESIG;
+                    else if (strcmp(token, "B") == 0) type = CHART_TYPE_TEMPO;
+                    else if (strcmp(token, "N") == 0) type = CHART_TYPE_NOTE;
+                } else if (tokenIndex == 3) {
+                    value1 = atoi(token);
+                } else if (tokenIndex == 4) {
+                    value2 = atoi(token);
+                }
+
+            }
+            token = strtok(NULL, " ");
+            tokenIndex++;
+        }
+
+        if (section && isEvent) {
+            chart[chartCurrentLength].ticks = ticks;
+            chart[chartCurrentLength].type = type;
+            chart[chartCurrentLength].value1 = value1;
+            chart[chartCurrentLength].value2 = value2;
+            chart[chartCurrentLength].hit = 0;
+            chart[chartCurrentLength].noteType = 0;
+
+            // HOPOs: if the previous note is less than HOPOthreshold away, not the same lane,
+            // not a chord, turn it into HOPO
+            if (chartCurrentLength > 0) {
+                chartData previousNote = chart[chartCurrentLength - 1];
+                if (previousNote.type == CHART_TYPE_NOTE && previousNote.ticks != ticks) {
+                    if (ticks - previousNote.ticks <= HOPOthreshold && previousNote.value1 != value1) {
+                        chart[chartCurrentLength].noteType = CHART_NOTE_HOPO;
+                    }
+                }
+            }
+            if (type == CHART_TYPE_NOTE && (value1 == 5 || value1 == 6)) {
+                int i = chartCurrentLength - 1;
+                while (i >= 0 && chart[i].ticks == ticks) {
+                    if (value1 == 5) { // forcing
+                        chart[i].noteType = !chart[i].noteType;
+                    } else { // tap notes
+                        chart[i].noteType = CHART_NOTE_TAP;
+                    }
+                    i--;
+                }
+                continue;
+            }
+            chartCurrentLength++;
+        }
+        if (chartCurrentLength == chartMaxLength - 1) {
+            chartMaxLength *= 2;
+            chartData *tmp = realloc(chart, chartMaxLength * sizeof(chartData));
+            chart = tmp;
+        }
+    }
+    for (int i = chartCurrentLength; i < chartMaxLength; i++) {
+        chart[i].ticks = CHART_TYPE_NOP;
+        chart[i].type = CHART_TYPE_NOP;
+        chart[i].value1 = CHART_TYPE_NOP;
+        chart[i].value2 = CHART_TYPE_NOP;
+        chart[i].hit = 0;
+    }
+    meta->eventCount = chartCurrentLength;
+
+    fclose(chartFile);
+    return chart;
+}
+
+float timeFromTicks(chartData *ch, chartMetadata meta, int ticks) {
+    int previousTempoTicks = 0;
+    int previousTempoValue = 0;
+    float timeSum = 0.0;
+    for (int i = 0; i < meta.eventCount; i++) {
+        if (ch[i].type == CHART_TYPE_TEMPO) {
+            if (ticks > ch[i].ticks && ch[i+1].type == CHART_TYPE_NOTE) {
+                timeSum += (float)(ticks - ch[i].ticks) / meta.resolution * 60 * 1000 / ch[i].value1;
+            }
+            if (ticks >= ch[i].ticks && previousTempoValue) {
+                timeSum += (float)(ch[i].ticks - previousTempoTicks) / meta.resolution * 60 * 1000 / previousTempoValue;
+            } else if (ticks < ch[i].ticks && previousTempoValue) {
+                timeSum += (float)(ticks - previousTempoTicks) / meta.resolution * 60 * 1000 / previousTempoValue;
+                break;
+            }
+            previousTempoTicks = ch[i].ticks;
+            previousTempoValue = ch[i].value1;
+        }
+        if (ch[i].type == CHART_TYPE_NOTE) break;
+    }
+    return timeSum;
+}
+
+void advanceNoteQueue(chartData *ch, chartMetadata meta) {
+    int notesAdded = 0;
+    bool hasStreakIncreased = 0;
+
+    for (int i = 0; i < MAX_NOTES_LOADED; i++) {
+        noteQueue[2*i] = noteQueue[2*i+1] = 0;
+        noteOffsetQueue[2*i] = noteOffsetQueue[2*i+1] = 0.0;
+        openNoteQueue[i] = 0;
+        openNoteOffsetQueue[2*i] = openNoteOffsetQueue[2*i+1] = 0.0;
+    }
+
+    for (int i = 0; i < meta.eventCount && notesAdded < MAX_NOTES_LOADED; i++) {
+        if (ch[i].type == CHART_TYPE_NOTE) {
+            if (ch[i].hit || timeFromTicks(ch, meta, ch[i].ticks + ch[i].value2) < songProgressTime - 1.0) {
+                continue;
+            }
+
+            float noteTimeStart = timeFromTicks(ch, meta, ch[i].ticks);
+            float notePosStart = hyperspeed*(noteTimeStart - songProgressTime) + strikelinePos;
+            float notePosEnd = hyperspeed*(timeFromTicks(ch, meta, ch[i].ticks + ch[i].value2) - songProgressTime) + strikelinePos;
+            if (ch[i].value1 != 7) {
+                noteQueue[2*notesAdded] = ch[i].value1;
+                noteQueue[2*notesAdded+1] = ch[i].noteType;
+                noteOffsetQueue[2*notesAdded] = notePosStart;
+                noteOffsetQueue[2*notesAdded+1] = notePosEnd;
+            } else {
+                openNoteQueue[notesAdded] = ch[i].noteType;
+                openNoteOffsetQueue[2*notesAdded] = notePosStart;
+                openNoteOffsetQueue[2*notesAdded+1] = notePosEnd;
+            }
+            int noteValue = ch[i].value1;
+            keystate *correctInput = &keys.down;
+            if (noteValue < 6) correctInput = keyNoteNumber[noteValue];
+            for (int j = 0; j < 64; j++) {
+                float timePressed = inputQueue[j].songTime;
+                keystate *keyPressed = inputQueue[j].key;
+                
+                if (ch[i].hit == CHART_HIT_NONE && timePressed != 0.0) {
+                    if (ch[i].noteType == CHART_NOTE_STRUM && (keyPressed == &keys.down || keyPressed == &keys.up) && fabs(timePressed - noteTimeStart) < hitWindow && (noteValue == 7 || correctInput->held)) {
+                        ch[i].hit = CHART_HIT_HIT;
+                        if (!hasStreakIncreased) streak++;
+                        hasStreakIncreased = 1;
+                        if (streak == 10) multiplier = 2;
+                        else if (streak == 20) multiplier = 3;
+                        else if (streak == 30) multiplier = 4;
+                        score += multiplier * 50;
+                        printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                        break;
+                    } else if (streak && (ch[i].noteType == CHART_NOTE_HOPO || ch[i].noteType == CHART_NOTE_TAP) && keyPressed == correctInput && fabs(timePressed - noteTimeStart) < hitWindow) {
+                        ch[i].hit = CHART_HIT_HIT;
+                        if (!hasStreakIncreased) streak++;
+                        hasStreakIncreased = 1;
+                        if (streak == 10) multiplier = 2;
+                        else if (streak == 20) multiplier = 3;
+                        else if (streak == 30) multiplier = 4;
+                        score += multiplier * 50;
+                        printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                        break;
+                    }
+                }
+            }
+            if (ch[i].hit == CHART_HIT_NONE && songProgressTime - noteTimeStart > hitWindow) {
+                streak = 0;
+                multiplier = 1;
+                ch[i].hit = CHART_HIT_MISS;
+                printf("broke streak\n");
+                printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+            }
+            notesAdded++;
+        }
+    }
+}
+
+void drawNotes(modelinfo mdl, int shader) {
+    glUseProgram(shader);
+
+    mat4f_init(model);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, view);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, projection);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE, model);
+    glUniform3fv(glGetUniformLocation(shader, "lightPos"), 1, lightPos);
+    glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, cameraPos);
+    glUniform2iv(glGetUniformLocation(shader, "notes"), MAX_NOTES_LOADED, noteQueue);
+    glUniform2fv(glGetUniformLocation(shader, "offsets"), MAX_NOTES_LOADED, noteOffsetQueue);
+    glUniform1f(glGetUniformLocation(shader, "ticks"), ticks*isPlaying);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    glBindVertexArray(mdl.vao);
+    glDrawElementsInstanced(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0, MAX_NOTES_LOADED);
+}
+
+void drawOpenNotes(modelinfo mdl, int shader) {
+    glUseProgram(shader);
+
+    mat4f_init(model);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, view);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, projection);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE, model);
+    glUniform3fv(glGetUniformLocation(shader, "lightPos"), 1, lightPos);
+    glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, cameraPos);
+    glUniform1iv(glGetUniformLocation(shader, "notes"), MAX_NOTES_LOADED, openNoteQueue);
+    glUniform2fv(glGetUniformLocation(shader, "offsets"), MAX_NOTES_LOADED, openNoteOffsetQueue);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    glBindVertexArray(mdl.vao);
+    glDrawElementsInstanced(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0, MAX_NOTES_LOADED);
+}
+
+void drawStrikeline(modelinfo mdl, int shader) {
+    glUseProgram(shader);
+
+    mat4f_init(model);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, view);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, projection);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE, model);
+    glUniform3fv(glGetUniformLocation(shader, "lightPos"), 1, lightPos);
+    glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, cameraPos);
+    glUniform1iv(glGetUniformLocation(shader, "buttonStates"), 5, buttonStates);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    glBindVertexArray(mdl.vao);
+    glDrawElementsInstanced(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0, 5);
+}

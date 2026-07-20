@@ -1,5 +1,5 @@
-OBJS = src/main.c src/mat4f.c src/vec3f.c src/camera.c src/loading.c src/conversions.c src/text.c src/mouse.c include/stb_vorbis.c
-NAME = base
+OBJS = src/main.c src/mat4f.c src/vec3f.c src/camera.c src/loading.c src/conversions.c src/text.c src/mouse.c src/chart.c include/stb_vorbis.c include/tiny-json/tiny-json.c
+NAME = "tilt hero"
 
 COMPILER_FLAGS = -Wall
 

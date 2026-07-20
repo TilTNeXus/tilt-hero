@@ -1,5 +1,12 @@
 #include "conversions.h"
 
+unsigned int moduint(int x, int y) {
+    return ((x) % y + y) % y;
+}
+float moduf(float x, float y) {
+    return fmod(fmod(x, y) + y, y);
+}
+
 void hexToRGBf(float *rgbf, unsigned int hex) {
     rgbf[0] = (float)(hex >> 16) / 255;
     rgbf[1] = (float)((hex >> 8) & 0xff) / 255;
@@ -96,6 +103,28 @@ char *base64Encode(int srclen, unsigned char *src, int *destlen) {
         if (padding == 1) dest[4*i+3] = '=';
         if (padding == 2) dest[4*i+2] = '=';
         out++;
+    }
+    dest[destLength] = '\0';
+    *destlen = destLength;
+    return dest;
+}
+
+unsigned char *base64Decode(int srclen, unsigned char *src, int *destlen) {
+    char table[64] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    int destLength = (srclen * 3 / 4);
+    unsigned char *dest = malloc(destLength * sizeof(char) + 1);
+    for (int i = 0; i < srclen; i += 4) {
+        int bits = (strchr(table, src[i]) - table) << 18;
+        bits |= (strchr(table, src[i+1]) - table) << 12;
+        if (src[i+2] != '=') {
+            bits |= (strchr(table, src[i+2]) - table) << 6;
+        }
+        if (src[i+3] != '=') {
+            bits |= (strchr(table, src[i+3]) - table);
+        }
+        dest[i*3/4] = (char)(bits >> 16);
+        dest[i*3/4 + 1] = (char)(bits >> 8) & 0xff;
+        dest[i*3/4 + 2] = (char)bits & 0xff;
     }
     dest[destLength] = '\0';
     *destlen = destLength;

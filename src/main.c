@@ -16,10 +16,13 @@ ALCdevice *aldevice = NULL;
 ALCcontext *alcontext = NULL;
 bool running;
 Uint64 ticks;
-float deltaTime = 0.0;
+double deltaTime = 0.0;
 bool isGLES = false;
-int ww = 640;
-int wh = 480;
+int ww = 1280;
+int wh = 720;
+int songState;
+int songProgressTicks = 0;
+float songProgressTime = 0.0;
 
 mouseState mouse;
 keyboardstate keys;
@@ -39,12 +42,27 @@ character characters[128];
 mat4f model;
 mat4f view;
 mat4f projection, projPersp, projOrtho;
-vec3f cameraPos = {0.0, 0.0, 3.0};
-vec3f cameraFront = { 0.0, 0.0, -1.0};
+vec3f cameraPos = {0.0, 0.75, 0.0};
+vec3f cameraFront = {0.0, 0.0, -1.0};
 vec3f cameraUp = {0.0, 1.0, 0.0};
-vec3f lightPos = {0.0, 2.0, 2.0};
+vec3f lightPos = {0.0, 1.0, -1.5};
+int buttonStates[5] = {0};
+float strikelinePos = 0.5625;
+inputItem inputQueue[64];
+float hitWindow = 0.05;
+int streak = 0;
+int score = 0;
+int multiplier = 1;
 
 unsigned int alsource, albuffer;
+
+void addToInputQueue(keystate *key) {
+    inputItem newQueue[64];
+    memcpy(&newQueue[1], inputQueue, 63*sizeof(inputItem));
+    newQueue[0].key = key;
+    alGetSourcef(alsource, AL_SEC_OFFSET, &newQueue[0].songTime);
+    memcpy(inputQueue, newQueue, 64*sizeof(inputItem));
+}
 
 SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
     switch (event->type) {
@@ -78,11 +96,69 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
                 case SDLK_RIGHT:
                     cam.yawr = 1;
                     break;
+                case SDLK_R:
+                    alSourceRewind(alsource);
+                    alSourcePlay(alsource);
+                    break;
+                case SDLK_RETURN:
+                    alGetSourcei(alsource, AL_SOURCE_STATE, &songState);
+                    if (songState == AL_PLAYING) alSourcePause(alsource);
+                    else alSourcePlay(alsource);
+                    isPlaying = !isPlaying;
+                    break;
+                case SDLK_1:
+                    if (!keys.green.held) {
+                        keys.green.down = 1;
+                        addToInputQueue(&keys.green);
+                    }
+                    keys.green.held = 1;
+                    buttonStates[0] = 1;
+                    break;
+                case SDLK_2:
+                    if (!keys.red.held) {
+                        keys.red.down = 1;
+                        addToInputQueue(&keys.red);
+                    }
+                    keys.red.held = 1;
+                    buttonStates[1] = 1;
+                    break;
+                case SDLK_3:
+                    if (!keys.yellow.held) {
+                        keys.yellow.down = 1;
+                        addToInputQueue(&keys.yellow);
+                    }
+                    keys.yellow.held = 1;
+                    buttonStates[2] = 1;
+                    break;
+                case SDLK_4:
+                    if (!keys.blue.held) {
+                        keys.blue.down = 1;
+                        addToInputQueue(&keys.blue);
+                    }
+                    keys.blue.held = 1;
+                    buttonStates[3] = 1;
+                    break;
+                case SDLK_5:
+                    if (!keys.orange.held) {
+                        keys.orange.down = 1;
+                        addToInputQueue(&keys.orange);
+                    }
+                    keys.orange.held = 1;
+                    buttonStates[4] = 1;
+                    break;
                 case SDLK_UP:
-                    cam.pitchu = 1;
+                    if (!keys.up.held) {
+                        keys.up.down = 1;
+                        addToInputQueue(&keys.up);
+                    }
+                    keys.up.held = 1;
                     break;
                 case SDLK_DOWN:
-                    cam.pitchd = 1;
+                    if (!keys.down.held) {
+                        keys.down.down = 1;
+                        addToInputQueue(&keys.down);
+                    }
+                    keys.down.held = 1;
                     break;
                 default:
                     break;
@@ -114,11 +190,38 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
                 case SDLK_RIGHT:
                     cam.yawr = 0;
                     break;
+                case SDLK_1:
+                    keys.green.up = 1;
+                    keys.green.held = 0;
+                    buttonStates[0] = 0;
+                    break;
+                case SDLK_2:
+                    keys.red.up = 1;
+                    keys.red.held = 0;
+                    buttonStates[1] = 0;
+                    break;
+                case SDLK_3:
+                    keys.yellow.up = 1;
+                    keys.yellow.held = 0;
+                    buttonStates[2] = 0;
+                    break;
+                case SDLK_4:
+                    keys.blue.up = 1;
+                    keys.blue.held = 0;
+                    buttonStates[3] = 0;
+                    break;
+                case SDLK_5:
+                    keys.orange.up = 1;
+                    keys.orange.held = 0;
+                    buttonStates[4] = 0;
+                    break;
                 case SDLK_UP:
-                    cam.pitchu = 0;
+                    keys.up.up = 1;
+                    keys.up.held = 0;
                     break;
                 case SDLK_DOWN:
-                    cam.pitchd = 0;
+                    keys.down.up = 1;
+                    keys.down.held = 0;
                     break;
                 default:
                     break;
@@ -142,7 +245,7 @@ void initDrawing(void) {
     textShader = shaderLoad("assets/shaders/text.vs", "assets/shaders/text.fs");
     glUseProgram(textShader);
     glUniform1i(glGetUniformLocation(textShader, "text"), 0);
-    loadFont("assets/fonts/ChicagoFLF.ttf", wh/24);
+    loadFont("assets/fonts/AvenirNext-DemiBold.ttf", wh/24);
     glGenVertexArrays(1, &textModel.vao);
     glGenBuffers(1, &textModel.vbo);
     glBindVertexArray(textModel.vao);
@@ -155,7 +258,7 @@ void initDrawing(void) {
     mat4f_init(projOrtho);
     mat4f_init(projPersp);
     mat4f_trans_orthographic(projOrtho, 0.0, ww, 0.0, wh, 0.1, 100.0);
-    mat4f_trans_perspective(projPersp, M_PI / 2.0, (float)ww/wh, 0.1, 100.0);
+    mat4f_trans_perspective(projPersp, M_PI / 2.5, (float)ww/wh, 0.1, 100.0);
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -171,15 +274,47 @@ void initDrawing(void) {
     glUniform1i(glGetUniformLocation(textFB.shader, "tex"), 0);
 
 
-    modelLoad(&models[0], "assets/models/fish.obj");
-    loadIntoVAO(&models[0]);
-    shaderProgram[0] = shaderLoad("assets/shaders/shape.vs", "assets/shaders/solidlit.fs");
-    vec3f objectColor;
-    hexToRGBf(objectColor, 0x1587d1);
-    vec3f lightColor = {1.0, 1.0, 1.0};
+    modelLoadTextured(&models[0], "assets/models/hw_side.gltf", "assets/textures/hw_side.png");
+    shaderProgram[0] = shaderLoad("assets/shaders/textured.vs", "assets/shaders/highway.fs");
     glUseProgram(shaderProgram[0]);
-    glUniform3fv(glGetUniformLocation(shaderProgram[0], "objectColor"), 1, objectColor);
-    glUniform3fv(glGetUniformLocation(shaderProgram[0], "lightColor"), 1, lightColor);
+    glUniform1i(glGetUniformLocation(shaderProgram[0], "tex"), 0);
+
+    modelLoadTextured(&models[1], "assets/models/hw_track.gltf", "assets/textures/hw_track.png");
+    shaderProgram[1] = shaderLoad("assets/shaders/textured.vs", "assets/shaders/highway.fs");
+    glUseProgram(shaderProgram[1]);
+    glUniform1i(glGetUniformLocation(shaderProgram[1], "tex"), 0);
+
+    modelLoadTextured(&models[2], "assets/models/note.gltf", "assets/textures/note.png");
+    shaderProgram[2] = shaderLoad("assets/shaders/note.vs", "assets/shaders/note.fs");
+    vec3f light = {1.0, 1.0, 1.0};
+    glUseProgram(shaderProgram[2]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[2], "lightColor"), 1, light);
+    glUniform1i(glGetUniformLocation(shaderProgram[2], "tex"), 0);
+
+    modelLoadTextured(&models[3], "assets/models/open.gltf", "assets/textures/open.png");
+    shaderProgram[3] = shaderLoad("assets/shaders/open.vs", "assets/shaders/open.fs");
+    glUseProgram(shaderProgram[3]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[3], "lightColor"), 1, light);
+    glUniform1i(glGetUniformLocation(shaderProgram[3], "tex"), 0);
+
+    modelLoadTextured(&models[4], "assets/models/strike.gltf", "assets/textures/strike.png");
+    shaderProgram[4] = shaderLoad("assets/shaders/strike.vs", "assets/shaders/strike.fs");
+    glUseProgram(shaderProgram[4]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[4], "lightColor"), 1, light);
+    glUniform1i(glGetUniformLocation(shaderProgram[4], "tex"), 0);
+
+    activeSongChart = loadChart(&activeSongMeta, "assets/songs/testchart/notes.chart");
+    char songinfo[256];
+    snprintf(songinfo, 255, "%s by %s\n%s (%s, %s)\ncharted by %s\n%d events\n", activeSongMeta.name, activeSongMeta.artist, activeSongMeta.album, activeSongMeta.genre, activeSongMeta.year, activeSongMeta.charter, activeSongMeta.eventCount);
+    advanceNoteQueue(activeSongChart, activeSongMeta);
+
+    vec3f color = {1.0, 1.0, 1.0};
+
+    glBindFramebuffer(GL_FRAMEBUFFER, textFB.fbo);
+    glClearColor(0.1f, 0.1f, 0.1f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    orthoMode();
+    drawTextParametric(textShader, songinfo, 0.0, 0.95, 0.4, color);
 
 }
 
@@ -196,7 +331,7 @@ void initAudio(void) {
 
     short *output;
     int channels, sampleRate, samples;
-    samples = stb_vorbis_decode_filename("assets/sounds/fish.ogg", &channels, &sampleRate, &output);
+    samples = stb_vorbis_decode_filename("assets/songs/testchart/song.ogg", &channels, &sampleRate, &output);
     if (!samples) {
         printf("Failed to load\n");
         return;
@@ -217,6 +352,8 @@ void initAudio(void) {
     alSourcei(alsource, AL_BUFFER, albuffer);
 
     alDistanceModel(AL_INVERSE_DISTANCE_CLAMPED);
+
+    alSourcePlay(alsource);
     
 }
 
@@ -235,10 +372,27 @@ void renderScene(void) {
     glCullFace(GL_BACK);
 
     mat4f_init(model);
-    mat4f_trans_scale(model, 0.2, 0.2, 0.2);
-    //mat4f_trans_translate(model, 0.0, 1.0, 0.0);
-    mat4f_trans_rotate(model, (float)ticks/250, 0.0, 1.0, 0.0);
-    loadUniformsAndDraw(models[0], shaderProgram[0]);
+    mat4f_trans_translate(model, 0.0, 0.0, -1.0+highwayPos);
+    //mat4f_trans_rotate(model, (float)ticks/250, 0.0, 1.0, 0.0);
+    glUseProgram(shaderProgram[0]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[0], "viewPos"), 3, cameraPos);
+    glUseProgram(shaderProgram[1]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[1], "viewPos"), 3, cameraPos);
+    loadUniformsAndDrawIndexed(models[0], shaderProgram[0]);
+    loadUniformsAndDrawIndexed(models[1], shaderProgram[1]);
+    mat4f_trans_translate(model, 0.0, 0.0, -2.0);
+    loadUniformsAndDrawIndexed(models[0], shaderProgram[0]);
+    loadUniformsAndDrawIndexed(models[1], shaderProgram[1]);
+    mat4f_trans_translate(model, 0.0, 0.0, -2.0);
+    loadUniformsAndDrawIndexed(models[0], shaderProgram[0]);
+    loadUniformsAndDrawIndexed(models[1], shaderProgram[1]);
+
+    drawStrikeline(models[4], shaderProgram[4]);
+
+    advanceNoteQueue(activeSongChart, activeSongMeta);
+    drawNotes(models[2], shaderProgram[2]);
+    drawOpenNotes(models[3], shaderProgram[3]);
+    
 }
 
 void renderUI(void) {
@@ -304,7 +458,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
-    window = SDL_CreateWindow("base", ww, wh, SDL_WINDOW_OPENGL);
+    window = SDL_CreateWindow("tilt hero", ww, wh, SDL_WINDOW_OPENGL);
     context = SDL_GL_CreateContext(window);
     aldevice = alcOpenDevice(NULL);
     alcontext = alcCreateContext(aldevice, NULL);
@@ -320,16 +474,40 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     initAudio();
     SDL_srand(SDL_GetTicks());
     cam.yawangle = -M_PI_2;
-    cam.pitchangle = 0.0;
+    cam.pitchangle = -0.5;
+    adjustCF(cameraFront);
 
     return SDL_APP_CONTINUE;
 }
 
 SDL_AppResult SDL_AppIterate(void *appstate) {
-    Uint64 currentTicks = SDL_GetTicks();
-    deltaTime = (float)(currentTicks - ticks) / 1000;
+    Uint64 currentTicks = SDL_GetTicksNS();
+    deltaTime = (double)(currentTicks - ticks) / 1000000000;
     ticks = currentTicks;
+    if (isPlaying) {
+        highwayPos = fmod(highwayPos + hyperspeed*deltaTime, 2.0);
+        alGetSourcef(alsource, AL_SEC_OFFSET, &songProgressTime);
+        //songProgressTicks += deltaTime * (float)activeSongMeta.resolution / 60.0 * (float)currentTempo / 1000.0;
+        //printf("%f\n", noteOffsetQueue[0]);
+    }
     draw();
+    while (SDL_GetTicksNS() - currentTicks < 16666667) {
+        SDL_DelayNS(1);
+    }
+    keys.green.down = 0;
+    keys.green.up = 0;
+    keys.red.down = 0;
+    keys.red.up = 0;
+    keys.yellow.down = 0;
+    keys.yellow.up = 0;
+    keys.blue.down = 0;
+    keys.blue.up = 0;
+    keys.orange.down = 0;
+    keys.orange.up = 0;
+    keys.up.down = 0;
+    keys.up.up = 0;
+    keys.down.down = 0;
+    keys.down.up = 0;
     return SDL_APP_CONTINUE;
 }
 

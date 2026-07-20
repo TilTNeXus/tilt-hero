@@ -31,7 +31,7 @@ void loadFont(const char *fontpath, unsigned int size) {
     FT_Done_Face(face);
     FT_Done_FreeType(ft);
 }
-void drawText(unsigned int shader, char *text, float x, float y, float scale, float color[3], float shadowcolor[3], float offset) {
+void drawText(unsigned int shader, char *text, float x, float y, float scale, float color[3]) {
     float origx = x;
     glUseProgram(shader);
     mat4f_init(model);
@@ -47,7 +47,7 @@ void drawText(unsigned int shader, char *text, float x, float y, float scale, fl
         float ypos = y - (ch.sizeY - ch.bearingY) * scale;
         if (*ptr == '\n') {
             x = origx - (ch.advance >> 6) * scale;
-            y -= 24 * scale;
+            y -= 32 * scale;
         }
         float w = ch.sizeX * scale;
         float h = ch.sizeY * scale;
@@ -61,6 +61,7 @@ void drawText(unsigned int shader, char *text, float x, float y, float scale, fl
             { xpos + w, ypos,       1.0f, 1.0f },
             { xpos + w, ypos + h,   1.0f, 0.0f }  
         };
+        /*
         float vertsOffset[6][4] = {
             { xpos+offset,     ypos + h-offset,   0.0f, 0.0f },            
             { xpos+offset,     ypos-offset,       0.0f, 1.0f },
@@ -70,22 +71,24 @@ void drawText(unsigned int shader, char *text, float x, float y, float scale, fl
             { xpos + w+offset, ypos-offset,       1.0f, 1.0f },
             { xpos + w+offset, ypos + h-offset,   1.0f, 0.0f }  
         };
+        */
 
         glBindBuffer(GL_ARRAY_BUFFER, textModel.vbo);
         glBindTexture(GL_TEXTURE_2D, ch.textureID);
-        glUniform3f(glGetUniformLocation(shader, "textColor"), shadowcolor[0], shadowcolor[1], shadowcolor[2]);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertsOffset), vertsOffset);
-        glDrawArrays(GL_TRIANGLES, 0, 6);
-
         glUniform3f(glGetUniformLocation(shader, "textColor"), color[0], color[1], color[2]);
         glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(verts), verts);
         glDrawArrays(GL_TRIANGLES, 0, 6);
-        
+
+        /*
+        glUniform3f(glGetUniformLocation(shader, "textColor"), shadowcolor[0], shadowcolor[1], shadowcolor[2]);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(verts), verts);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        */
 
         x += (ch.advance >> 6) * scale;
     }
 }
 
-void drawTextParametric(unsigned int shader, char *text, float x, float y, float scale, float color[3], float shadowcolor[3], float offset) {
-    drawText(shader, text, (float)x*ww, (float)y*wh, ww/640*scale, color, shadowcolor, offset);
+void drawTextParametric(unsigned int shader, char *text, float x, float y, float scale, float color[3]) {
+    drawText(shader, text, (float)x*ww, (float)y*wh, ww/640*scale, color);
 }
