@@ -10,7 +10,6 @@ extern int ww, wh;
 #include <emscripten.h>
 #else
 #include <GL/glew.h>
-#include <AL/efx.h>
 #endif  
 
 #include <AL/al.h>
