@@ -464,7 +464,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     alcontext = alcCreateContext(aldevice, NULL);
     alcMakeContextCurrent(alcontext);
 
-    #ifdef EMSCRIPTEN
+    #ifdef __EMSCRIPTEN__
     isGLES = true;
     #else 
     glewInit();

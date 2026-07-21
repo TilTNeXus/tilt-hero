@@ -30,7 +30,7 @@ void main() {
     float maxDistance = 2.0;
     float dist = distance(fragPos.yz, viewPos.yz);
     float noteAlpha = clamp(5.0 * (maxDistance - dist), 0.0, 1.0);
-    float timePassed = float(ticks/1000000000);
+    float timePassed = float(ticks/1000000000.0);
     float noteRotation = clamp(timePassed, 0.0, 1.0);
 
     // grybo hue angle in radians
@@ -58,10 +58,10 @@ void main() {
     } else {
         texColor = texture(tex, texCoord);
     }
-    if (noteValue.y == 1) {
+    if (noteValue.y == 1.0) {
         if (fragPos.y > 0.03) texColor.rgb = vec3(0.8);
     }
-    if (noteValue.y == 2 && 0.015 < fragPos.y && fragPos.y < 0.033) noteAlpha *= 0.3;
+    if (noteValue.y == 2.0 && 0.015 < fragPos.y && fragPos.y < 0.033) noteAlpha *= 0.3;
     vec3 result = (ambient + diffuse + specular) * texColor.rgb;
     fragColor = vec4(result, texColor.a * noteAlpha);
 }

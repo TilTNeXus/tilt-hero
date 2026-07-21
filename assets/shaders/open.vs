@@ -16,7 +16,7 @@ uniform int notes[64];
 uniform vec2 offsets[64];
 
 void main() {
-    noteValue = notes[gl_InstanceID];
+    noteValue = float(notes[gl_InstanceID]);
     float start = offsets[gl_InstanceID].x;
     float end = offsets[gl_InstanceID].y;
     float length = end - start;

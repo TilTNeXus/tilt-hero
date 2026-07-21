@@ -46,7 +46,7 @@ void main() {
     vec3 specular = specularStrength * spec * lightColor;  
 
     vec4 texColor = texture(tex, texCoord);
-    if (noteValue == 1) {
+    if (noteValue == 1.0) {
         if (fragPos.y > 0.03) texColor.rgb = vec3(0.8);
     }
     vec3 result = (ambient + diffuse + specular) * texColor.rgb;

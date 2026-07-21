@@ -5,7 +5,7 @@ extern int ww, wh;
 #include <string.h>
 #include <ctype.h>
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 #include <GLES3/gl3.h>
 #include <emscripten.h>
 #else
