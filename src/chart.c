@@ -245,7 +245,7 @@ void advanceNoteQueue(chartData *ch, chartMetadata meta) {
                     if ((keyPressed == &keys.down || keyPressed == &keys.up) && noteValue < 6 && correctInput->held) {
                         registerHit = 1;
                         for (int k = noteValue+1; k < 5; k++) {
-                            if (keyNoteNumber[k]->held) {
+                            if (keyNoteNumber[k]->held && (ch[i+1].value1 != k || ch[i].ticks != ch[i+1].ticks)) {
                                 registerHit = 0;
                                 break;
                             }
