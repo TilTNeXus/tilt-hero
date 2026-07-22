@@ -235,36 +235,44 @@ void advanceNoteQueue(chartData *ch, chartMetadata meta) {
             }
             int noteValue = ch[i].value1;
             keystate *correctInput = &keys.down;
+            bool registerHit = 0;
             if (noteValue < 6) correctInput = keyNoteNumber[noteValue];
             for (int j = 0; j < 64; j++) {
                 float timePressed = inputQueue[j].songTime;
                 keystate *keyPressed = inputQueue[j].key;
                 
-                if (ch[i].hit == CHART_HIT_NONE && timePressed != 0.0) {
-                    if (ch[i].noteType == CHART_NOTE_STRUM && (keyPressed == &keys.down || keyPressed == &keys.up) && fabs(timePressed - noteTimeStart) < hitWindow && (noteValue == 7 || correctInput->held)) {
-                        ch[i].hit = CHART_HIT_HIT;
-                        if (!hasStreakIncreased) streak++;
-                        hasStreakIncreased = 1;
-                        if (streak == 10) multiplier = 2;
-                        else if (streak == 20) multiplier = 3;
-                        else if (streak == 30) multiplier = 4;
-                        score += multiplier * 50;
-                        printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                if (ch[i].hit == CHART_HIT_NONE && timePressed != 0.0 && fabs(timePressed - noteTimeStart) < hitWindow) {
+                    if ((keyPressed == &keys.down || keyPressed == &keys.up) && noteValue < 6 && correctInput->held) {
+                        registerHit = 1;
+                        for (int k = noteValue+1; k < 5; k++) {
+                            if (keyNoteNumber[k]->held) {
+                                registerHit = 0;
+                                break;
+                            }
+                        }
                         break;
-                    } else if (streak && (ch[i].noteType == CHART_NOTE_HOPO || ch[i].noteType == CHART_NOTE_TAP) && keyPressed == correctInput && fabs(timePressed - noteTimeStart) < hitWindow) {
-                        ch[i].hit = CHART_HIT_HIT;
-                        if (!hasStreakIncreased) streak++;
-                        hasStreakIncreased = 1;
-                        if (streak == 10) multiplier = 2;
-                        else if (streak == 20) multiplier = 3;
-                        else if (streak == 30) multiplier = 4;
-                        score += multiplier * 50;
-                        printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                    } else if (ch[i].noteType == CHART_NOTE_STRUM && (keyPressed == &keys.down || keyPressed == &keys.up) && noteValue == 7 && !keys.green.held && !keys.red.held && !keys.yellow.held && !keys.blue.held && !keys.orange.held) {
+                        registerHit = 1;
+                        break;
+                    } else if (streak && ch[i].noteType == CHART_NOTE_HOPO && correctInput->held) {
+                        registerHit = 1;
+                        break;
+                    } else if (ch[i].noteType == CHART_NOTE_TAP && correctInput->held) {
+                        registerHit = 1;
                         break;
                     }
                 }
             }
-            if (ch[i].hit == CHART_HIT_NONE && songProgressTime - noteTimeStart > hitWindow) {
+            if (registerHit) {
+                ch[i].hit = CHART_HIT_HIT;
+                if (!hasStreakIncreased) streak++;
+                hasStreakIncreased = 1;
+                if (streak == 10) multiplier = 2;
+                else if (streak == 20) multiplier = 3;
+                else if (streak == 30) multiplier = 4;
+                score += multiplier * 50;
+                printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+            } else if (ch[i].hit == CHART_HIT_NONE && songProgressTime - noteTimeStart > hitWindow) {
                 streak = 0;
                 multiplier = 1;
                 ch[i].hit = CHART_HIT_MISS;

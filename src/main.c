@@ -49,7 +49,7 @@ vec3f lightPos = {0.0, 1.0, -1.5};
 int buttonStates[5] = {0};
 float strikelinePos = 0.5625;
 inputItem inputQueue[64];
-float hitWindow = 0.05;
+float hitWindow = 0.1;
 int streak = 0;
 int score = 0;
 int multiplier = 1;
@@ -194,26 +194,31 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
                     keys.green.up = 1;
                     keys.green.held = 0;
                     buttonStates[0] = 0;
+                    addToInputQueue(&keys.green);
                     break;
                 case SDLK_2:
                     keys.red.up = 1;
                     keys.red.held = 0;
                     buttonStates[1] = 0;
+                    addToInputQueue(&keys.red);
                     break;
                 case SDLK_3:
                     keys.yellow.up = 1;
                     keys.yellow.held = 0;
                     buttonStates[2] = 0;
+                    addToInputQueue(&keys.yellow);
                     break;
                 case SDLK_4:
                     keys.blue.up = 1;
                     keys.blue.held = 0;
                     buttonStates[3] = 0;
+                    addToInputQueue(&keys.blue);
                     break;
                 case SDLK_5:
                     keys.orange.up = 1;
                     keys.orange.held = 0;
                     buttonStates[4] = 0;
+                    addToInputQueue(&keys.orange);
                     break;
                 case SDLK_UP:
                     keys.up.up = 1;
