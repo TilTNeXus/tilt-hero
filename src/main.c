@@ -32,8 +32,8 @@ cameraMove cam;
 framebuffer sceneFB;
 framebuffer uiFB;
 framebuffer textFB;
-unsigned int shaderProgram[5];
-modelinfo models[5];
+unsigned int shaderProgram[8];
+modelinfo models[8];
 
 unsigned int textShader;
 modelinfo textModel;
@@ -308,6 +308,12 @@ void initDrawing(void) {
     glUniform3fv(glGetUniformLocation(shaderProgram[4], "lightColor"), 1, light);
     glUniform1i(glGetUniformLocation(shaderProgram[4], "tex"), 0);
 
+    modelLoadTextured(&models[5], "assets/models/7segment.gltf", "assets/textures/7segment.png");
+    shaderProgram[5] = shaderLoad("assets/shaders/score.vs", "assets/shaders/score.fs");
+    glUseProgram(shaderProgram[5]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[5], "lightColor"), 1, light);
+    glUniform1i(glGetUniformLocation(shaderProgram[5], "tex"), 0);
+
     activeSongChart = loadChart(&activeSongMeta, "assets/songs/testchart/notes.chart");
     char songinfo[256];
     snprintf(songinfo, 255, "%s by %s\n%s (%s, %s)\ncharted by %s\n%d events\n", activeSongMeta.name, activeSongMeta.artist, activeSongMeta.album, activeSongMeta.genre, activeSongMeta.year, activeSongMeta.charter, activeSongMeta.eventCount);
@@ -397,7 +403,6 @@ void renderScene(void) {
     advanceNoteQueue(activeSongChart, activeSongMeta);
     drawNotes(models[2], shaderProgram[2]);
     drawOpenNotes(models[3], shaderProgram[3]);
-    
 }
 
 void renderUI(void) {
@@ -407,6 +412,8 @@ void renderUI(void) {
     glBindTexture(GL_TEXTURE_2D, textFB.tex);
     glBindVertexArray(textFB.vao);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    drawScore(models[5], shaderProgram[5]);
 }
 
 void draw(void) {

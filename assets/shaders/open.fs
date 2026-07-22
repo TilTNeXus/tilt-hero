@@ -27,7 +27,7 @@ void main() {
     if (fragPos.y < 0.0) discard;
     if (toDiscard == 1.0) discard;
     
-    float maxDistance = 2.0;
+    float maxDistance = 2.5;
     float dist = distance(fragPos.yz, viewPos.yz);
     float noteAlpha = clamp(5.0 * (maxDistance - dist), 0.0, 1.0);
 

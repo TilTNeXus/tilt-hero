@@ -334,3 +334,27 @@ void drawStrikeline(modelinfo mdl, int shader) {
     glBindVertexArray(mdl.vao);
     glDrawElementsInstanced(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0, 5);
 }
+
+void drawScore(modelinfo mdl, int shader) {
+    
+    int scoreDigits[8];
+    for (int i = 0; i < 8; i++) {
+        scoreDigits[i] = (score / (int)pow(10, i)) % 10;
+        //printf("%d", scoreDigits[i]);
+    }
+    //printf("\n");
+    glUseProgram(shader);
+
+    mat4f_init(model);
+    //mat4f_trans_translate(model, 0.5, 0.0, -0.5);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, view);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, projection);
+    //glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE, model);
+    glUniform3fv(glGetUniformLocation(shader, "lightPos"), 1, lightPos);
+    glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, cameraPos);
+    glUniform1iv(glGetUniformLocation(shader, "scoreDigits"), 8, scoreDigits);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    glBindVertexArray(mdl.vao);
+    glDrawElementsInstanced(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0, 8);
+}

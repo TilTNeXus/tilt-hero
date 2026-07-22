@@ -27,11 +27,11 @@ void main() {
     if (fragPos.y < 0.0) discard;
     if (toDiscard == 1.0) discard;
     
-    float maxDistance = 2.0;
+    float maxDistance = 2.5;
     float dist = distance(fragPos.yz, viewPos.yz);
     float noteAlpha = clamp(5.0 * (maxDistance - dist), 0.0, 1.0);
     float timePassed = float(ticks/1000000000.0);
-    float noteRotation = clamp(timePassed, 0.0, 1.0);
+    float noteRotation = mod(timePassed, 1.0);
 
     // grybo hue angle in radians
     float noteHues[5] = float[5](2.0, 0.0, 0.9, 4.0, 0.5);
@@ -52,7 +52,7 @@ void main() {
     vec3 specular = specularStrength * spec * lightColor;  
 
     vec4 texColor;
-    vec4 hueShiftedTexColor = hueShift(texture(tex, texCoord), noteHues[note]);
+    vec4 hueShiftedTexColor = hueShift(texture(tex, texCoord + vec2(0.0, noteRotation)), noteHues[note]);
     if (texCoord.x > 0.75 || 0.5 > texCoord.x) {
         texColor = hueShiftedTexColor;
     } else {

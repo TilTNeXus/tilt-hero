@@ -108,7 +108,7 @@ typedef struct modelinfo {
     unsigned int ebo;
     unsigned int modelFormat;
 } modelinfo;
-extern modelinfo models[5];
+extern modelinfo models[8];
 
 typedef struct framebuffer {
     unsigned int fbo, tex, rbo, vao, vbo, shader;

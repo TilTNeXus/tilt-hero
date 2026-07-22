@@ -10,7 +10,7 @@ uniform sampler2D tex;
 uniform vec3 viewPos;
 
 void main() {
-    float maxDistance = 2.0;
+    float maxDistance = 2.5;
     float dist = distance(fragPos.yz, viewPos.yz);
     float highwayAlpha = clamp(5.0 * (maxDistance - dist), 0.0, 1.0);
     fragColor = texture(tex, texCoord);

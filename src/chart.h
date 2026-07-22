@@ -61,3 +61,4 @@ void advanceNoteQueue(chartData *ch, chartMetadata meta);
 void drawNotes(modelinfo mdl, int shader);
 void drawOpenNotes(modelinfo mdl, int shader);
 void drawStrikeline(modelinfo mdl, int shader);
+void drawScore(modelinfo mdl, int shader);
