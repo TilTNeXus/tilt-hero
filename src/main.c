@@ -51,8 +51,9 @@ float strikelinePos = 0.5625;
 inputItem inputQueue[64];
 float hitWindow = 0.1;
 int streak = 0;
-int score = 0;
+float score = 0.0;
 int multiplier = 1;
+bool hitStrumThisFrame = 0;
 
 unsigned int alsource, albuffer;
 
@@ -146,14 +147,14 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
                     keys.orange.held = 1;
                     buttonStates[4] = 1;
                     break;
-                case SDLK_UP:
+                case SDLK_RSHIFT:
                     if (!keys.up.held) {
                         keys.up.down = 1;
                         addToInputQueue(&keys.up);
                     }
                     keys.up.held = 1;
                     break;
-                case SDLK_DOWN:
+                case SDLK_RCTRL:
                     if (!keys.down.held) {
                         keys.down.down = 1;
                         addToInputQueue(&keys.down);
@@ -220,11 +221,11 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
                     buttonStates[4] = 0;
                     addToInputQueue(&keys.orange);
                     break;
-                case SDLK_UP:
+                case SDLK_RSHIFT:
                     keys.up.up = 1;
                     keys.up.held = 0;
                     break;
-                case SDLK_DOWN:
+                case SDLK_RCTRL:
                     keys.down.up = 1;
                     keys.down.held = 0;
                     break;
@@ -314,6 +315,18 @@ void initDrawing(void) {
     glUniform3fv(glGetUniformLocation(shaderProgram[5], "lightColor"), 1, light);
     glUniform1i(glGetUniformLocation(shaderProgram[5], "tex"), 0);
 
+    modelLoadTextured(&models[6], "assets/models/7segment.gltf", "assets/textures/7segment.png");
+    shaderProgram[6] = shaderLoad("assets/shaders/streak.vs", "assets/shaders/streak.fs");
+    glUseProgram(shaderProgram[6]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[6], "lightColor"), 1, light);
+    glUniform1i(glGetUniformLocation(shaderProgram[6], "tex"), 0);
+
+    modelLoadTextured(&models[7], "assets/models/multiplier.gltf", "assets/textures/multiplier.png");
+    shaderProgram[7] = shaderLoad("assets/shaders/textured.vs", "assets/shaders/multiplier.fs");
+    glUseProgram(shaderProgram[7]);
+    glUniform3fv(glGetUniformLocation(shaderProgram[7], "lightColor"), 1, light);
+    glUniform1i(glGetUniformLocation(shaderProgram[7], "tex"), 0);
+
     activeSongChart = loadChart(&activeSongMeta, "assets/songs/testchart/notes.chart");
     char songinfo[256];
     snprintf(songinfo, 255, "%s by %s\n%s (%s, %s)\ncharted by %s\n%d events\n", activeSongMeta.name, activeSongMeta.artist, activeSongMeta.album, activeSongMeta.genre, activeSongMeta.year, activeSongMeta.charter, activeSongMeta.eventCount);
@@ -400,7 +413,6 @@ void renderScene(void) {
 
     drawStrikeline(models[4], shaderProgram[4]);
 
-    advanceNoteQueue(activeSongChart, activeSongMeta);
     drawNotes(models[2], shaderProgram[2]);
     drawOpenNotes(models[3], shaderProgram[3]);
 }
@@ -414,6 +426,16 @@ void renderUI(void) {
     glDrawArrays(GL_TRIANGLES, 0, 6);
 
     drawScore(models[5], shaderProgram[5]);
+    drawStreak(models[6], shaderProgram[6]);
+    mat4f_init(model);
+    mat4f_trans_translate(model, 987.5, 150.0, 0.0);
+    int multiplierOffset = multiplier - 1;
+    if (multiplier > 4) {
+        multiplierOffset = 3 + multiplier/2;
+    }
+    glUseProgram(shaderProgram[7]);
+    glUniform1f(glGetUniformLocation(shaderProgram[7], "multiplierOffset"), (float)multiplierOffset);
+    loadUniformsAndDrawIndexed(models[7], shaderProgram[7]);
 }
 
 void draw(void) {
@@ -496,11 +518,19 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
     Uint64 currentTicks = SDL_GetTicksNS();
     deltaTime = (double)(currentTicks - ticks) / 1000000000;
     ticks = currentTicks;
+    hitStrumThisFrame = 0;
     if (isPlaying) {
         highwayPos = fmod(highwayPos + hyperspeed*deltaTime, 2.0);
         alGetSourcef(alsource, AL_SEC_OFFSET, &songProgressTime);
+        advanceNoteQueue(activeSongChart, activeSongMeta);
         //songProgressTicks += deltaTime * (float)activeSongMeta.resolution / 60.0 * (float)currentTempo / 1000.0;
         //printf("%f\n", noteOffsetQueue[0]);
+    }
+    if (!hitStrumThisFrame && (keys.down.down || keys.up.down)) {
+        streak = 0;
+        multiplier = 1;
+        //printf("broke streak\n");
+        //printf("%f\t%d\t%dx\n", score, streak, multiplier);
     }
     draw();
     while (SDL_GetTicksNS() - currentTicks < 16666667) {

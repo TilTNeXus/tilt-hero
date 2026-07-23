@@ -88,8 +88,9 @@ typedef struct inputItem {
 extern inputItem inputQueue[64];
 extern float hitWindow;
 extern int streak;
-extern int score;
+extern float score;
 extern int multiplier;
+extern bool hitStrumThisFrame;
 
 #include "mouse.h"
 

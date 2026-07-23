@@ -216,13 +216,15 @@ void advanceNoteQueue(chartData *ch, chartMetadata meta) {
 
     for (int i = 0; i < meta.eventCount && notesAdded < MAX_NOTES_LOADED; i++) {
         if (ch[i].type == CHART_TYPE_NOTE) {
-            if (ch[i].hit || timeFromTicks(ch, meta, ch[i].ticks + ch[i].value2) < songProgressTime - 1.0) {
+            if (ch[i].hit == CHART_HIT_HIT || ch[i].hit == CHART_HIT_MISS || timeFromTicks(ch, meta, ch[i].ticks + ch[i].value2) < songProgressTime - 1.0) {
                 continue;
             }
 
             float noteTimeStart = timeFromTicks(ch, meta, ch[i].ticks);
             float notePosStart = hyperspeed*(noteTimeStart - songProgressTime) + strikelinePos;
-            float notePosEnd = hyperspeed*(timeFromTicks(ch, meta, ch[i].ticks + ch[i].value2) - songProgressTime) + strikelinePos;
+            float noteTimeEnd = timeFromTicks(ch, meta, ch[i].ticks + ch[i].value2);
+            float notePosEnd = hyperspeed*(noteTimeEnd - songProgressTime) + strikelinePos;
+            //printf("%d\ttick %d\tfret %d\ttype %d\n", i, ch[i].ticks, ch[i].value1, ch[i].type);
             if (ch[i].value1 != 7) {
                 noteQueue[2*notesAdded] = ch[i].value1;
                 noteQueue[2*notesAdded+1] = ch[i].noteType;
@@ -236,16 +238,17 @@ void advanceNoteQueue(chartData *ch, chartMetadata meta) {
             int noteValue = ch[i].value1;
             keystate *correctInput = &keys.down;
             bool registerHit = 0;
+            float timePressed = 0.0;
             if (noteValue < 6) correctInput = keyNoteNumber[noteValue];
             for (int j = 0; j < 64; j++) {
-                float timePressed = inputQueue[j].songTime;
+                timePressed = inputQueue[j].songTime;
                 keystate *keyPressed = inputQueue[j].key;
                 
                 if (ch[i].hit == CHART_HIT_NONE && timePressed != 0.0 && fabs(timePressed - noteTimeStart) < hitWindow) {
                     if ((keyPressed == &keys.down || keyPressed == &keys.up) && noteValue < 6 && correctInput->held) {
                         registerHit = 1;
                         for (int k = noteValue+1; k < 5; k++) {
-                            if (keyNoteNumber[k]->held && (ch[i+1].value1 != k || ch[i].ticks != ch[i+1].ticks)) {
+                            if (keyNoteNumber[k]->held && ((ch[i+1].value1 != k && ch[i+2].value1 != k && ch[i+3].value1 != k && ch[i+4].value1 != k) || (ch[i].ticks != ch[i+1].ticks && ch[i].ticks != ch[i+2].ticks && ch[i].ticks != ch[i+3].ticks && ch[i].ticks != ch[i+4].ticks))) {
                                 registerHit = 0;
                                 break;
                             }
@@ -263,7 +266,11 @@ void advanceNoteQueue(chartData *ch, chartMetadata meta) {
                     }
                 }
             }
-            if (registerHit) {
+            if (ch[i].hit == CHART_HIT_SUSTAINING) {
+                score += (float)multiplier * 25.0 * ch[i].value2 / meta.resolution * deltaTime / (noteTimeEnd - noteTimeStart);
+                if (noteTimeEnd < songProgressTime || correctInput->up) ch[i].hit = CHART_HIT_HIT;
+            }
+            if (registerHit && !ch[i].value2) {
                 ch[i].hit = CHART_HIT_HIT;
                 if (!hasStreakIncreased) streak++;
                 hasStreakIncreased = 1;
@@ -271,13 +278,24 @@ void advanceNoteQueue(chartData *ch, chartMetadata meta) {
                 else if (streak == 20) multiplier = 3;
                 else if (streak == 30) multiplier = 4;
                 score += multiplier * 50;
-                printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                //printf("%d: %f\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                hitStrumThisFrame = 1;
+            } else if (registerHit && ch[i].value2) {
+                ch[i].hit = CHART_HIT_SUSTAINING;
+                if (!hasStreakIncreased) streak++;
+                hasStreakIncreased = 1;
+                if (streak == 10) multiplier = 2;
+                else if (streak == 20) multiplier = 3;
+                else if (streak == 30) multiplier = 4;
+                score += (float)multiplier * (50 + 25.0 * ch[i].value2 / meta.resolution * (timePressed - noteTimeStart) / (noteTimeEnd - noteTimeStart));
+                //printf("%d: %f\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                hitStrumThisFrame = 1;
             } else if (ch[i].hit == CHART_HIT_NONE && songProgressTime - noteTimeStart > hitWindow) {
                 streak = 0;
                 multiplier = 1;
                 ch[i].hit = CHART_HIT_MISS;
-                printf("broke streak\n");
-                printf("%d: %d\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
+                //printf("broke streak\n");
+                //printf("%d: %f\t%d\t%dx\n", ch[i].ticks, score, streak, multiplier);
             }
             notesAdded++;
         }
@@ -337,12 +355,14 @@ void drawStrikeline(modelinfo mdl, int shader) {
 
 void drawScore(modelinfo mdl, int shader) {
     
+    char scoreString[10];
+    snprintf(scoreString, 9, "%d", (int)score);
+    int scoreLength = strlen(scoreString);
     int scoreDigits[8];
     for (int i = 0; i < 8; i++) {
-        scoreDigits[i] = (score / (int)pow(10, i)) % 10;
-        //printf("%d", scoreDigits[i]);
+        scoreDigits[i] = ((int)score / (int)pow(10, i)) % 10;
+        if (i > scoreLength - 1) scoreDigits[i] = 10;
     }
-    //printf("\n");
     glUseProgram(shader);
 
     mat4f_init(model);
@@ -357,4 +377,28 @@ void drawScore(modelinfo mdl, int shader) {
     glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
     glBindVertexArray(mdl.vao);
     glDrawElementsInstanced(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0, 8);
+}
+
+void drawStreak(modelinfo mdl, int shader) {
+    
+    char scoreString[10];
+    snprintf(scoreString, 9, "%d", (int)streak);
+    int scoreLength = strlen(scoreString);
+    int scoreDigits[8];
+    for (int i = 0; i < 8; i++) {
+        scoreDigits[i] = ((int)streak / (int)pow(10, i)) % 10;
+        if (i > scoreLength - 1) scoreDigits[i] = 10;
+    }
+    glUseProgram(shader);
+
+    mat4f_init(model);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, view);
+    glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, projection);
+    glUniform3fv(glGetUniformLocation(shader, "lightPos"), 1, lightPos);
+    glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, cameraPos);
+    glUniform1iv(glGetUniformLocation(shader, "scoreDigits"), 8, scoreDigits);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, mdl.texture.tex);
+    glBindVertexArray(mdl.vao);
+    glDrawElementsInstanced(GL_TRIANGLES, mdl.size, GL_UNSIGNED_SHORT, 0, 4);
 }

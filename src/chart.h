@@ -37,7 +37,8 @@ enum chartNoteType {
 enum chartNoteHit {
     CHART_HIT_NONE = 0,
     CHART_HIT_HIT = 1,
-    CHART_HIT_MISS = 2
+    CHART_HIT_MISS = 2,
+    CHART_HIT_SUSTAINING = 3
 };
 
 chartMetadata loadChartMetadata(const char *path);
@@ -62,3 +63,4 @@ void drawNotes(modelinfo mdl, int shader);
 void drawOpenNotes(modelinfo mdl, int shader);
 void drawStrikeline(modelinfo mdl, int shader);
 void drawScore(modelinfo mdl, int shader);
+void drawStreak(modelinfo mdl, int shader);

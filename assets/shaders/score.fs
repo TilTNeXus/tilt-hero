@@ -36,7 +36,7 @@ void main() {
     float spec = pow(max(dot(viewDir, reflectDir), 0.0), 8.0);
     vec3 specular = specularStrength * spec * lightColor;  
 
-    vec4 texColor = texture(tex, texCoord + vec2(0.1*digit, 0.0));
+    vec4 texColor = texture(tex, texCoord + vec2(digit/11.0, 0.0));
     vec3 result = (ambient + diffuse + specular) * texColor.rgb;
     fragColor = vec4(result, texColor.a);
 }
