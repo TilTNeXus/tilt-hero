@@ -421,19 +421,16 @@ void initDrawing(void) {
     modelLoadTextured(&models[5], "assets/models/7segment.gltf", "assets/textures/7segment.png");
     shaderProgram[5] = shaderLoad("assets/shaders/score.vs", "assets/shaders/score.fs");
     glUseProgram(shaderProgram[5]);
-    glUniform3fv(glGetUniformLocation(shaderProgram[5], "lightColor"), 1, light);
     glUniform1i(glGetUniformLocation(shaderProgram[5], "tex"), 0);
 
     modelLoadTextured(&models[6], "assets/models/7segment.gltf", "assets/textures/7segment.png");
     shaderProgram[6] = shaderLoad("assets/shaders/streak.vs", "assets/shaders/streak.fs");
     glUseProgram(shaderProgram[6]);
-    glUniform3fv(glGetUniformLocation(shaderProgram[6], "lightColor"), 1, light);
     glUniform1i(glGetUniformLocation(shaderProgram[6], "tex"), 0);
 
     modelLoadTextured(&models[7], "assets/models/multiplier.gltf", "assets/textures/multiplier.png");
     shaderProgram[7] = shaderLoad("assets/shaders/textured.vs", "assets/shaders/multiplier.fs");
     glUseProgram(shaderProgram[7]);
-    glUniform3fv(glGetUniformLocation(shaderProgram[7], "lightColor"), 1, light);
     glUniform1i(glGetUniformLocation(shaderProgram[7], "tex"), 0);
 
     activeSongChart = loadChart(&activeSongMeta, "assets/songs/testchart/notes.chart");
