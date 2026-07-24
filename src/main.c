@@ -240,6 +240,115 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
         case SDL_EVENT_MOUSE_BUTTON_UP:
             mouse.down = 0;
             break;    
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+            switch (event->jbutton.button) {
+                case 0:
+                    if (!keys.green.held) {
+                        keys.green.down = 1;
+                        addToInputQueue(&keys.green);
+                    }
+                    keys.green.held = 1;
+                    buttonStates[0] = 1;
+                    break;
+                case 1:
+                    if (!keys.red.held) {
+                        keys.red.down = 1;
+                        addToInputQueue(&keys.red);
+                    }
+                    keys.red.held = 1;
+                    buttonStates[1] = 1;
+                    break;
+                case 4:
+                    if (!keys.yellow.held) {
+                        keys.yellow.down = 1;
+                        addToInputQueue(&keys.yellow);
+                    }
+                    keys.yellow.held = 1;
+                    buttonStates[2] = 1;
+                    break;
+                case 3:
+                    if (!keys.blue.held) {
+                        keys.blue.down = 1;
+                        addToInputQueue(&keys.blue);
+                    }
+                    keys.blue.held = 1;
+                    buttonStates[3] = 1;
+                    break;
+                case 6:
+                    if (!keys.orange.held) {
+                        keys.orange.down = 1;
+                        addToInputQueue(&keys.orange);
+                    }
+                    keys.orange.held = 1;
+                    buttonStates[4] = 1;
+                    break;
+                case 10:
+                    printf("select\n");
+                    break;
+                case 11:
+                    alGetSourcei(alsource, AL_SOURCE_STATE, &songState);
+                    if (songState == AL_PLAYING) alSourcePause(alsource);
+                    else alSourcePlay(alsource);
+                    isPlaying = !isPlaying;
+                    break;
+                default:
+                    break;
+            }
+            break;
+        case SDL_EVENT_JOYSTICK_BUTTON_UP:
+            switch (event->jbutton.button) {
+                case 0:
+                    keys.green.up = 1;
+                    keys.green.held = 0;
+                    buttonStates[0] = 0;
+                    addToInputQueue(&keys.green);
+                    break;
+                case 1:
+                    keys.red.up = 1;
+                    keys.red.held = 0;
+                    buttonStates[1] = 0;
+                    addToInputQueue(&keys.red);
+                    break;
+                case 4:
+                    keys.yellow.up = 1;
+                    keys.yellow.held = 0;
+                    buttonStates[2] = 0;
+                    addToInputQueue(&keys.yellow);
+                    break;
+                case 3:
+                    keys.blue.up = 1;
+                    keys.blue.held = 0;
+                    buttonStates[3] = 0;
+                    addToInputQueue(&keys.blue);
+                    break;
+                case 6:
+                    keys.orange.up = 1;
+                    keys.orange.held = 0;
+                    buttonStates[4] = 0;
+                    addToInputQueue(&keys.orange);
+                    break;
+                default:
+                    break;
+            }
+            break;
+        case SDL_EVENT_JOYSTICK_HAT_MOTION:
+            switch (event->jhat.value) {
+                case 1:
+                    if (!keys.up.held) {
+                        keys.up.down = 1;
+                        addToInputQueue(&keys.up);
+                    }
+                    break;
+                case 4:
+                    if (!keys.down.held) {
+                        keys.down.down = 1;
+                        addToInputQueue(&keys.down);
+                    }
+                    break;
+                default:
+                    break;
+            }
+            break;
         default:
             break;
     }
@@ -487,7 +596,7 @@ void draw(void) {
 
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     running = 1;
-    SDL_Init(SDL_INIT_VIDEO);
+    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -510,6 +619,10 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     cam.yawangle = -M_PI_2;
     cam.pitchangle = -0.5;
     adjustCF(cameraFront);
+
+    SDL_JoystickID *joyID = SDL_GetJoysticks(NULL);
+    SDL_Joystick *joy = SDL_OpenJoystick(joyID[0]);
+    printf("Opened %s\n", SDL_GetJoystickName(joy));
 
     return SDL_APP_CONTINUE;
 }
