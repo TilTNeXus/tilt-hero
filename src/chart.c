@@ -80,11 +80,14 @@ chartMetadata loadChartMetadata(const char *path) {
 
 chartData *loadChart(chartMetadata *meta, char *path) {
 
-    *meta = loadChartMetadata(path);
+    char chartFullPath[128];
+    snprintf(chartFullPath, 127, "%s%s", basePath, path);
+
+    *meta = loadChartMetadata(chartFullPath);
 
     int HOPOthreshold = (float)65/192 * meta->resolution;
     FILE *chartFile;
-    chartFile = fopen(path, "r");
+    chartFile = fopen(chartFullPath, "r");
     if (!chartFile) {
         printf("%s not found", path);
     }

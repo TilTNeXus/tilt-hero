@@ -56,6 +56,7 @@ extern vec3f cameraUp;
 extern vec3f cameraPos;
 extern vec3f lightPos;
 extern Uint64 ticks;
+extern const char *basePath;
 
 typedef struct mouseState {
     float x;

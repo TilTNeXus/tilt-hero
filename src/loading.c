@@ -9,8 +9,13 @@ unsigned int shaderLoad(const char* vsPath, const char* fsPath) {
     char *fsContent;
     unsigned int vs, fs, program;
     int compiled;
+
+    char vsFullPath[128];
+    char fsFullPath[128];
+    snprintf(vsFullPath, 127, "%s%s", basePath, vsPath);
+    snprintf(fsFullPath, 127, "%s%s", basePath, fsPath);
     
-    vsFile = fopen(vsPath, "r");
+    vsFile = fopen(vsFullPath, "r");
     if (!vsFile) {
         printf("failed to load %s\n", vsPath);
         return 0;
@@ -42,7 +47,7 @@ unsigned int shaderLoad(const char* vsPath, const char* fsPath) {
     free(vsContent);
 
 
-    fsFile = fopen(fsPath, "r");
+    fsFile = fopen(fsFullPath, "r");
     if (!fsFile) {
         printf("failed to load %s\n", fsPath);
         return 0;
@@ -97,7 +102,11 @@ void textureLoad(textureinfo *texture, const char* texPath, unsigned int format,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     stbi_set_flip_vertically_on_load(flipped);
-    unsigned char *imageData = stbi_load(texPath, &width, &height, &channels, 0);
+
+    char texFullPath[128];
+    snprintf(texFullPath, 127, "%s%s", basePath, texPath);
+
+    unsigned char *imageData = stbi_load(texFullPath, &width, &height, &channels, 0);
     if (!format) {
         format = channels == 3 ? GL_RGB : GL_RGBA;
     }
@@ -118,8 +127,11 @@ unsigned int modelLoadOBJ(modelinfo *dest, const char* modelPath) {
     size_t vsize, vtsize, vnsize, vertssize;
     vsize = vtsize = vnsize = vertssize = 1024;
     FILE *modelFile;
+
+    char modelFullPath[128];
+    snprintf(modelFullPath, 127, "%s%s", basePath, modelPath);
     
-    modelFile = fopen(modelPath, "r");
+    modelFile = fopen(modelFullPath, "r");
     if (!modelFile) {
         printf("failed to load %s\n", modelPath);
         return 0;
@@ -214,7 +226,11 @@ unsigned int modelLoadOBJ(modelinfo *dest, const char* modelPath) {
 }
 
 void modelLoadGLTF(modelinfo *dest, const char *modelPath) {
-    FILE *modelFile = fopen(modelPath, "r");
+
+    char modelFullPath[128];
+    snprintf(modelFullPath, 127, "%s%s", basePath, modelPath);
+
+    FILE *modelFile = fopen(modelFullPath, "r");
     fseek(modelFile, 0, SEEK_END);
     size_t modelFileLength = ftell(modelFile);
     fseek(modelFile, 0, SEEK_SET);

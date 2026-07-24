@@ -5,7 +5,9 @@ void loadFont(const char *fontpath, unsigned int size) {
     FT_Library ft;
     FT_Face face;
     FT_Init_FreeType(&ft);
-    FT_New_Face(ft, fontpath, 0, &face);
+    char fontFullPath[128];
+    snprintf(fontFullPath, 127, "%s%s", basePath, fontpath);
+    FT_New_Face(ft, fontFullPath, 0, &face);
     FT_Select_Charmap(face, FT_ENCODING_UNICODE);
     FT_Set_Pixel_Sizes(face, 0, size);
 

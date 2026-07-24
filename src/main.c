@@ -20,6 +20,7 @@ double deltaTime = 0.0;
 bool isGLES = false;
 int ww = 1280;
 int wh = 720;
+const char *basePath;
 int songState;
 int songProgressTicks = 0;
 float songProgressTime = 0.0;
@@ -461,7 +462,9 @@ void initAudio(void) {
 
     short *output;
     int channels, sampleRate, samples;
-    samples = stb_vorbis_decode_filename("assets/songs/testchart/song.ogg", &channels, &sampleRate, &output);
+    char songFullPath[128];
+    snprintf(songFullPath, 127, "%s%s", basePath, "assets/songs/testchart/song.ogg");
+    samples = stb_vorbis_decode_filename(songFullPath, &channels, &sampleRate, &output);
     if (!samples) {
         printf("Failed to load\n");
         return;
@@ -603,6 +606,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     aldevice = alcOpenDevice(NULL);
     alcontext = alcCreateContext(aldevice, NULL);
     alcMakeContextCurrent(alcontext);
+
+    basePath = SDL_GetBasePath();
 
     #ifdef __EMSCRIPTEN__
     isGLES = true;
