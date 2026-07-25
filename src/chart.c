@@ -183,6 +183,22 @@ chartData *loadChart(chartMetadata *meta, char *path) {
     return chart;
 }
 
+void restartChart(chartData *ch, chartMetadata meta, unsigned int songSource) {
+    alSourceRewind(songSource);
+    alSourcePlay(songSource);
+    songProgressTime = 0.0;
+    isPlaying = 1;
+    score = 0.0;
+    multiplier = 1;
+    streak = 0;
+    for (int i = 0; i < meta.eventCount; i++) {
+        ch[i].hit = CHART_HIT_NONE;
+    }
+    for (int i = 0; i < 64; i++) {
+        inputQueue[i].songTime = 0.0;
+    }
+}
+
 float timeFromTicks(chartData *ch, chartMetadata meta, int ticks) {
     int previousTempoTicks = 0;
     int previousTempoValue = 0;

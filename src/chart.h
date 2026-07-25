@@ -57,6 +57,7 @@ extern float noteOffsetQueue[MAX_NOTES_LOADED*2];
 extern int openNoteQueue[MAX_NOTES_LOADED];
 extern float openNoteOffsetQueue[MAX_NOTES_LOADED*2];
 extern bool isPlaying;
+void restartChart(chartData *ch, chartMetadata meta, unsigned int songSource);
 float timeFromTicks(chartData *ch, chartMetadata meta, int ticks);
 void advanceNoteQueue(chartData *ch, chartMetadata meta);
 void drawNotes(modelinfo mdl, int shader);

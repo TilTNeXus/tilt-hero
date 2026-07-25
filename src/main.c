@@ -21,6 +21,8 @@ bool isGLES = false;
 int ww = 1280;
 int wh = 720;
 const char *basePath;
+SDL_JoystickID *joyIDs;
+SDL_Joystick *joy;
 int songState;
 int songProgressTicks = 0;
 float songProgressTime = 0.0;
@@ -99,8 +101,7 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
                     cam.yawr = 1;
                     break;
                 case SDLK_R:
-                    alSourceRewind(alsource);
-                    alSourcePlay(alsource);
+                    restartChart(activeSongChart, activeSongMeta, alsource);
                     break;
                 case SDLK_RETURN:
                     alGetSourcei(alsource, AL_SOURCE_STATE, &songState);
@@ -349,6 +350,11 @@ SDL_AppResult SDL_AppEvent (void *appstate, SDL_Event *event) {
                 default:
                     break;
             }
+            break;
+        case SDL_EVENT_JOYSTICK_ADDED:
+            joyIDs = SDL_GetJoysticks(NULL);
+            joy = SDL_OpenJoystick(joyIDs[0]);
+            if (joy) printf("Opened %s\n", SDL_GetJoystickName(joy));
             break;
         default:
             break;
@@ -622,10 +628,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     cam.pitchangle = -0.5;
     adjustCF(cameraFront);
 
-    SDL_JoystickID *joyID = SDL_GetJoysticks(NULL);
-    SDL_Joystick *joy = SDL_OpenJoystick(joyID[0]);
-    printf("Opened %s\n", SDL_GetJoystickName(joy));
-
     return SDL_APP_CONTINUE;
 }
 
@@ -635,7 +637,7 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
     ticks = currentTicks;
     hitStrumThisFrame = 0;
     if (isPlaying) {
-        highwayPos = fmod(highwayPos + hyperspeed*deltaTime, 2.0);
+        if (songProgressTime > 0.0) highwayPos = fmod(highwayPos + hyperspeed*deltaTime, 2.0);
         alGetSourcef(alsource, AL_SEC_OFFSET, &songProgressTime);
         advanceNoteQueue(activeSongChart, activeSongMeta);
         //songProgressTicks += deltaTime * (float)activeSongMeta.resolution / 60.0 * (float)currentTempo / 1000.0;
