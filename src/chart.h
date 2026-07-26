@@ -41,8 +41,15 @@ enum chartNoteHit {
     CHART_HIT_SUSTAINING = 3
 };
 
+enum chartDifficulty {
+    CHART_DIFF_EASY = 0,
+    CHART_DIFF_MEDIUM = 1,
+    CHART_DIFF_HARD = 2,
+    CHART_DIFF_EXPERT = 3
+};
+
 chartMetadata loadChartMetadata(const char *path);
-chartData *loadChart(chartMetadata *meta, char *path);
+chartData *loadChart(chartMetadata *meta, int difficulty, char *path);
 
 extern chartData *activeSongChart;
 extern chartMetadata activeSongMeta;

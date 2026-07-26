@@ -440,7 +440,7 @@ void initDrawing(void) {
     glUseProgram(shaderProgram[7]);
     glUniform1i(glGetUniformLocation(shaderProgram[7], "tex"), 0);
 
-    activeSongChart = loadChart(&activeSongMeta, "assets/songs/testchart/notes.chart");
+    activeSongChart = loadChart(&activeSongMeta, CHART_DIFF_MEDIUM, "assets/songs/testchart/notes.chart");
     char songinfo[256];
     snprintf(songinfo, 255, "%s by %s\n%s (%s, %s)\ncharted by %s\n%d events\n", activeSongMeta.name, activeSongMeta.artist, activeSongMeta.album, activeSongMeta.genre, activeSongMeta.year, activeSongMeta.charter, activeSongMeta.eventCount);
     advanceNoteQueue(activeSongChart, activeSongMeta);

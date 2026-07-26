@@ -78,7 +78,7 @@ chartMetadata loadChartMetadata(const char *path) {
     return meta;
 }
 
-chartData *loadChart(chartMetadata *meta, char *path) {
+chartData *loadChart(chartMetadata *meta, int difficulty, char *path) {
 
     char chartFullPath[128];
     snprintf(chartFullPath, 127, "%s%s", basePath, path);
@@ -103,10 +103,18 @@ chartData *loadChart(chartMetadata *meta, char *path) {
         int tokenIndex = 0;
         int ticks, type, value1, value2;
         ticks = type = value1 = value2 = 0;
+        // section 0 = song info
+        // section 1 = time signature
+        // section 2 = correct difficulty
+        // section 3 = everything else
+        if (strstr(token, "[SyncTrack]")) section = 1;
+        else if (strstr(token, "[Events]")) section = 3;
+        else if (difficulty == CHART_DIFF_EXPERT && strstr(token, "[ExpertSingle]")) section = 2;
+        else if (difficulty == CHART_DIFF_HARD && strstr(token, "[HardSingle]")) section = 2;
+        else if (difficulty == CHART_DIFF_MEDIUM && strstr(token, "[MediumSingle]")) section = 2;
+        else if (difficulty == CHART_DIFF_EASY && strstr(token, "[EasySingle]")) section = 2;
+        else if (section == 2 && strstr(token, "[")) section = 3;
         while (token != NULL) {
-            // section 0 = song info
-            // section 1 = everything else
-            if (section == 1 || strstr(token, "[SyncTrack]")) section = 1;
             for (char *ptr = token; *ptr != '\0' && !isEvent; ptr++) {
                 if (isdigit(*ptr)) isEvent = 1;
                 else {
@@ -114,7 +122,7 @@ chartData *loadChart(chartMetadata *meta, char *path) {
                     break;
                 }
             }
-            if (section && isEvent) {
+            if (section < 3 && isEvent) {
                 if (tokenIndex == 0) {
                     ticks = atoi(token);
                 } else if (tokenIndex == 2) {
@@ -132,7 +140,7 @@ chartData *loadChart(chartMetadata *meta, char *path) {
             tokenIndex++;
         }
 
-        if (section && isEvent) {
+        if (section < 3 && isEvent) {
             chart[chartCurrentLength].ticks = ticks;
             chart[chartCurrentLength].type = type;
             chart[chartCurrentLength].value1 = value1;
