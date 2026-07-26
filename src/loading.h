@@ -14,6 +14,7 @@ void loadUniformsAndDraw(modelinfo mdl, unsigned int shader);
 void loadUniformsAndDrawIndexed(modelinfo mdl, unsigned int shader);
 void createRectFromTexture(modelinfo *mdl, textureinfo texture);
 void orthoMode();
+SDL_EnumerationResult listSongs(void *userdata, const char *dirname, const char *fname);
 
 enum modelFormat {
     MODEL_OBJ = 0, 

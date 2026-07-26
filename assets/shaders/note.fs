@@ -6,6 +6,7 @@ in vec2 texCoord;
 in vec3 normal;
 in vec2 noteValue;
 in float toDiscard;
+in float sustaining;
 
 out vec4 fragColor;
 
@@ -25,6 +26,7 @@ vec4 hueShift(vec4 color, float hue) {
 void main() {
 
     if (fragPos.y < 0.0) discard;
+    if (sustaining == 1.0 && fragPos.z > -0.5) discard;
     if (toDiscard == 1.0) discard;
     
     float maxDistance = 2.5;
@@ -62,6 +64,7 @@ void main() {
         if (fragPos.y > 0.03) texColor.rgb = vec3(0.8);
     }
     if (noteValue.y == 2.0 && 0.015 < fragPos.y && fragPos.y < 0.033) noteAlpha *= 0.3;
+    if (sustaining == 1.0) texColor.a *= 3.0;
     vec3 result = (ambient + diffuse + specular) * texColor.rgb;
     fragColor = vec4(result, texColor.a * noteAlpha);
 }

@@ -8,6 +8,7 @@ out vec3 normal;
 out vec2 texCoord;
 out vec2 noteValue;
 out float toDiscard;
+out float sustaining;
 
 uniform mat4 model;
 uniform mat4 view;
@@ -20,6 +21,8 @@ void main() {
     float start = offsets[gl_InstanceID].x;
     float end = offsets[gl_InstanceID].y;
     float length = end - start;
+    sustaining = 0.0;
+    if (start < 0.3 && length > 0.0) sustaining = 1.0;
 
     toDiscard = 0.0;
     if (start == 0.0) toDiscard = 1.0;

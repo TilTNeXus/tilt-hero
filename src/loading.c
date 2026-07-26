@@ -471,3 +471,26 @@ void orthoMode(void) {
     vec3f_add(viewCenter, zeroPos, flatFront);
     mat4f_lookat(view, zeroPos, viewCenter, flatUp);
 }
+
+SDL_EnumerationResult listDirItems(void *userdata, const char *dirname, const char *fname) {
+    //printf("\t%s\n", fname);
+    char filePath[128];
+    snprintf(filePath, 127, "%s%s", dirname, fname);
+    if (strstr(fname, "notes.chart")) {
+        chartMetadata meta = loadChartMetadata(filePath);
+        printf("%s\n", meta.name);
+    }
+    return SDL_ENUM_CONTINUE;
+}
+
+SDL_EnumerationResult listSongs(void *userdata, const char *dirname, const char *fname) {
+    char songPath[128];
+    snprintf(songPath, 127, "%s%s/", dirname, fname);
+    SDL_PathInfo songPathInfo;
+    SDL_GetPathInfo(songPath, &songPathInfo);
+    if (songPathInfo.type == SDL_PATHTYPE_DIRECTORY) {
+        printf("in %s:\n", songPath);
+        SDL_EnumerateDirectory(songPath, listDirItems, NULL);
+    }
+    return SDL_ENUM_CONTINUE;
+}

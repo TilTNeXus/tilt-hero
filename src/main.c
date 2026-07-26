@@ -21,6 +21,7 @@ bool isGLES = false;
 int ww = 1280;
 int wh = 720;
 const char *basePath;
+const char *prefPath;
 SDL_JoystickID *joyIDs;
 SDL_Joystick *joy;
 int songState;
@@ -440,6 +441,11 @@ void initDrawing(void) {
     glUseProgram(shaderProgram[7]);
     glUniform1i(glGetUniformLocation(shaderProgram[7], "tex"), 0);
 
+    char songsDir[128];
+    snprintf(songsDir, 127, "%ssongs/", prefPath);
+    SDL_CreateDirectory(songsDir);
+    //SDL_EnumerateDirectory(songsDir, listSongs, NULL);
+
     activeSongChart = loadChart(&activeSongMeta, CHART_DIFF_MEDIUM, "assets/songs/testchart/notes.chart");
     char songinfo[256];
     snprintf(songinfo, 255, "%s by %s\n%s (%s, %s)\ncharted by %s\n%d events\n", activeSongMeta.name, activeSongMeta.artist, activeSongMeta.album, activeSongMeta.genre, activeSongMeta.year, activeSongMeta.charter, activeSongMeta.eventCount);
@@ -614,6 +620,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
     alcMakeContextCurrent(alcontext);
 
     basePath = SDL_GetBasePath();
+    prefPath = SDL_GetPrefPath("", "tilthero");
 
     #ifdef __EMSCRIPTEN__
     isGLES = true;
